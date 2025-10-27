@@ -1,14 +1,20 @@
-name: "garden"
+name: ".1f"
 
 trainer:
-  output_path: "/home/linzhuo/clz/log/garden"
-  max_steps: 30000
-  val_interval: 5000
+  output_path: "/home/yonom1/projects/pointrix/outputs/flower/supervise/.1f/"
+  max_steps: 30000 # 30000
+  val_interval: 5000 # 5000
   training: True
+  enable_gui: False
 
   model:
     name: NormalModel
     lambda_ssim: 0.2
+    lambda_depth: 0.0
+    lambda_depth_grad: 0.5
+    lambda_flow: 0.1  # 降低权重，配合clipping使用
+    depth_edge_k: 3.0
+    flow_edge_k: 1.0  # 光流边缘权重，比depth_edge_k小
     point_cloud:
       point_cloud_type: "GaussianPointCloud"  
       max_sh_degree: 3
@@ -25,6 +31,7 @@ trainer:
       max_sh_degree: ${trainer.model.point_cloud.max_sh_degree}
 
   controller:
+    name: DensificationController
     normalize_grad: False
 
   optimizer:
@@ -64,11 +71,11 @@ trainer:
     batch_size: 1
     num_workers: 0
     dataset:
-      data_path: "/home/linzhuo/gj/data/garden"
+      data_path: "/home/yonom1/datasets/flower_4"
       cached_observed_data: ${trainer.training}
-      scale: 0.25
+      scale: 1
       white_bg: False
-      observed_data_dirs_dict: {"image": "images", "normal": "normals"}
+      observed_data_dirs_dict: {"image": "images", "normal": "normals", "depth": "depths", "flow": "flows"}
 
   writer:
     writer_type: "TensorboardWriter"
@@ -82,11 +89,3 @@ trainer:
   exporter:
     exporter_a:
       type: MetricExporter
-    exporter_b:
-      type: TSDFFusion
-      extra_cfg:
-        voxel_size: 0.02
-        sdf_truc: 0.08
-        total_points: 8_000_000
-    exporter_c:
-      type: VideoExporter

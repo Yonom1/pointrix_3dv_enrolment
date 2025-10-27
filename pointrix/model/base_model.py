@@ -88,6 +88,40 @@ class BaseModel(BaseModule):
             "height": batch[0]['height'],
             "width": batch[0]['width']
         }
+        # 如果 renderer 配置要求输出 flow，尝试提供 next-view 的 extrinsic matrix。
+        # 这里做一个合理的假设：使用相机索引 +1 作为 next view（若越界则回退为当前索引）。
+        # 这样在 validation batch_size=1 的场景下也能得到相邻视角以计算光流。
+        try:
+            renderer_cfg = getattr(self.renderer, 'cfg', None)
+            render_flow_enabled = bool(getattr(renderer_cfg, 'render_flow', False))
+        except Exception:
+            render_flow_enabled = False
+
+        if render_flow_enabled:
+            # 选择训练或验证相机模型来构造 next indices
+            cam_model = self.training_camera_model if training else self.validation_camera_model
+            # frame_idx_list 已在上面构造
+            next_idx_list = []
+            # 获取相机总数（CameraModel 在 setup 时会填充 qrots 列表）
+            try:
+                total_cams = len(cam_model.qrots)
+            except Exception:
+                total_cams = None
+
+            for fid in frame_idx_list:
+                if total_cams is None:
+                    # 无法获取总数，直接使用 fid (退化为无流)
+                    next_idx_list.append(fid)
+                else:
+                    nxt = fid + 1 if (fid + 1) < total_cams else fid
+                    next_idx_list.append(nxt)
+
+            try:
+                extrinsic_matrix_next = cam_model.extrinsic_matrices(next_idx_list)
+                render_dict['extrinsic_matrix_next'] = extrinsic_matrix_next
+            except Exception:
+                # 若出错则不提供 next 矩阵，让渲染器退回不渲染 flow
+                pass
         if render:
             render_results = self.renderer.render_batch(render_dict)
             return render_results
@@ -181,6 +215,13 @@ class BaseModel(BaseModule):
         if 'depth' in render_results:
             depth = render_results['depth']
             metric_dict['depth'] = depth
+
+        # If renderer produced normals or flow, forward them to metric_dict so hooks/writers can use them.
+        if 'normal' in render_results:
+            metric_dict['normal'] = render_results['normal']
+
+        if 'flow' in render_results:
+            metric_dict['flow'] = render_results['flow']
 
         return metric_dict
     

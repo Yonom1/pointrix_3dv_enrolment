@@ -93,6 +93,14 @@ def visualize_depth(depth, minmax=None, cmap=cv2.COLORMAP_JET, tensorboard=False
     x = to8b(x_.detach().cpu().numpy().transpose(1, 2, 0))
     return x
 
+    # legacy: use OpenCV colormap (input must be uint8 single channel)
+    x8 = (255 * xn).astype(np.uint8)
+    x_col = cv2.applyColorMap(x8, cmap)
+    x_ = Image.fromarray(x_col)
+    x_ = T.ToTensor()(x_)  # (3, H, W)
+    x = to8b(x_.detach().cpu().numpy().transpose(1, 2, 0))
+    return x
+
 
 def visualize_rgb(rgb):
     rgb = torch.clamp(rgb, 0.0, 1.0)

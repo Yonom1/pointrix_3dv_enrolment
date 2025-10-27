@@ -153,7 +153,9 @@ class BaseDataset(Dataset):
         observed_data = self.observed_data[idx]
         frame_idx = self.frame_idx_list[idx]
         for key, value in observed_data.items():
-            observed_data[key] = value.to(self.device)
+            # Skip None values (e.g., flow data for last frame)
+            if value is not None:
+                observed_data[key] = value.to(self.device)
         return {
             **observed_data,
             "camera": camera,

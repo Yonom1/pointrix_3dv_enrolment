@@ -143,7 +143,21 @@ class BaseTrainer:
                     raise TypeError(f'{e} in {hook}') from None
 
     def load_model(self, path: Path = None) -> None:
-        data_list = torch.load(path)
+        try:
+            # In PyTorch >=2.6 the default torch.load uses weights_only=True which
+            # is more secure but may reject some historical checkpoints that rely
+            # on pickled globals. Try the default first and only fall back to the
+            # less-restrictive load if it fails.
+            data_list = torch.load(path)
+        except Exception as e:
+            # If loading with the safer default failed, retry with full unpickling
+            # (weights_only=False). This can execute arbitrary code from the
+            # checkpoint, so only do this for trusted files. Provide a clear log
+            # so the user can audit.
+            Logger.log("torch.load with weights_only=True failed: attempting fallback with weights_only=False.\n" +
+                       "If you do not trust this checkpoint file, abort and inspect it first.")
+            data_list = torch.load(path, weights_only=False)
+
         for k, v in data_list.items():
             print(f"Loaded {k} from checkpoint")
             # get arrtibute from model

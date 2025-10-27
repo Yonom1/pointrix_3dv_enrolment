@@ -1,7 +1,7 @@
-name: "garden"
+name: "flower_4"
 
 trainer:
-  output_path: "/home/linzhuo/clz/log/garden"
+  output_path: "/home/yonom1/projects/pointrix/outputs/flower/reconvert"
   max_steps: 30000
   val_interval: 5000
   training: True
@@ -16,14 +16,18 @@ trainer:
       trainable: true
       unwarp_prefix: "point_cloud"
       initializer:
-        init_type: 'colmap'
+        init_type: 'colmap+random'  # 添加随机背景点
         feat_dim: 3
+        num_points: 5000  # 额外添加的随机点数量
+        radius: 1.5  # 随机点分布范围（相对于场景范围的倍数）
     camera_model:
       name: "CameraModel"
       enable_training: False
     renderer:
       name: "MsplatRender"
       render_depth: True
+      render_normal: True
+      render_flow: True
       max_sh_degree: ${trainer.model.point_cloud.max_sh_degree}
 
   gui:
@@ -83,9 +87,9 @@ trainer:
     batch_size: 1
     num_workers: 0
     dataset:
-      data_path: "/home/linzhuo/gj/data/garden"
+      data_path: "/home/yonom1/datasets/flower_4"
       cached_observed_data: True
-      scale: 0.25
+      scale: 1
       white_bg: False
 
   writer:
@@ -100,5 +104,3 @@ trainer:
   exporter:
     exporter_1:
       type: MetricExporter
-    exporter_3:
-      type: VideoExporter
